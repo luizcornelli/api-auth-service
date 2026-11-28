@@ -1,0 +1,57 @@
+package com.api.auth.service.auth;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.BDDMockito.given;
+
+import com.api.auth.service.user.Role;
+import com.api.auth.service.user.UserResponse;
+import com.api.auth.service.user.UserService;
+import java.time.Instant;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+
+@ExtendWith(MockitoExtension.class)
+class AuthControllerTest {
+
+    @Mock
+    private AuthService authService;
+
+    @Mock
+    private UserService userService;
+
+    private AuthController controller;
+
+    @BeforeEach
+    void setUp() {
+        controller = new AuthController(authService, userService);
+    }
+
+    @Test
+    void deveCadastrarUsuarioERetornar201ComLocation() {
+        var id = UUID.randomUUID();
+        var user = new UserResponse(id, "a@exemplo.com", Set.of(Role.USER), Instant.now());
+        given(userService.register("a@exemplo.com", "senha-forte")).willReturn(user);
+
+        var response = controller.register(new RegisterRequest("a@exemplo.com", "senha-forte"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(response.getHeaders().getLocation()).hasToString("/users/" + id);
+        assertThat(response.getBody()).isEqualTo(user);
+    }
+
+    @Test
+    void deveAutenticarERetornarTokens() {
+        var tokens = new TokenResponse("access", "Bearer", 900, "refresh", 604800);
+        given(authService.login("a@exemplo.com", "senha-forte")).willReturn(tokens);
+
+        var response = controller.login(new LoginRequest("a@exemplo.com", "senha-forte"));
+
+        assertThat(response).isEqualTo(tokens);
+    }
+}
