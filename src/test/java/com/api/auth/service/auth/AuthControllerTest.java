@@ -54,4 +54,12 @@ class AuthControllerTest {
 
         assertThat(response).isEqualTo(tokens);
     }
+
+    @Test
+    void deveRenovarTokens() {
+        var tokens = new TokenResponse("access", "Bearer", 900, "novo-refresh", 604800);
+        given(authService.refresh("refresh-atual")).willReturn(tokens);
+
+        assertThat(controller.refresh(new RefreshRequest("refresh-atual"))).isEqualTo(tokens);
+    }
 }

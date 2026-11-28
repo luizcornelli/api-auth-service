@@ -13,6 +13,7 @@ import com.api.auth.service.support.TestUsers;
 import com.api.auth.service.token.AccessToken;
 import com.api.auth.service.token.AccessTokenService;
 import com.api.auth.service.token.IssuedRefreshToken;
+import com.api.auth.service.token.RefreshTokenRotation;
 import com.api.auth.service.token.RefreshTokenService;
 import com.api.auth.service.user.Role;
 import com.api.auth.service.user.User;
@@ -138,5 +139,18 @@ class AuthServiceTest {
 
         verify(passwordEncoder, never()).matches("senha-correta", user.getPasswordHash());
         verify(accessTokenService, never()).issue(any());
+    }
+
+    @Test
+    void deveRenovarTokensComRefreshTokenRotacionado() {
+        var novoRefresh = new IssuedRefreshToken("novo-refresh", AGORA.plus(Duration.ofDays(7)));
+        given(refreshTokenService.rotate("refresh-atual")).willReturn(new RefreshTokenRotation(user, novoRefresh));
+        given(accessTokenService.issue(user)).willReturn(new AccessToken("novo.access", "jti-2", AGORA.plusSeconds(900)));
+
+        var response = authService.refresh("refresh-atual");
+
+        assertThat(response.accessToken()).isEqualTo("novo.access");
+        assertThat(response.refreshToken()).isEqualTo("novo-refresh");
+        assertThat(response.expiresIn()).isEqualTo(900);
     }
 }

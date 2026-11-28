@@ -75,6 +75,12 @@ public class RefreshToken {
         this.usedAt = now;
     }
 
+    public void revoke(Instant now) {
+        if (revokedAt == null) {
+            this.revokedAt = now;
+        }
+    }
+
     public UUID getId() {
         return id;
     }

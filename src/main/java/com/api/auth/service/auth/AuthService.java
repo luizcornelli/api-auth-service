@@ -1,6 +1,7 @@
 package com.api.auth.service.auth;
 
 import com.api.auth.service.token.AccessTokenService;
+import com.api.auth.service.token.InvalidRefreshTokenException;
 import com.api.auth.service.token.IssuedRefreshToken;
 import com.api.auth.service.token.RefreshTokenService;
 import com.api.auth.service.user.User;
@@ -54,6 +55,12 @@ public class AuthService {
         }
         user.registerSuccessfulLogin();
         return issueTokens(user, refreshTokenService.issue(user));
+    }
+
+    @Transactional(noRollbackFor = InvalidRefreshTokenException.class)
+    public TokenResponse refresh(String refreshToken) {
+        var rotation = refreshTokenService.rotate(refreshToken);
+        return issueTokens(rotation.user(), rotation.refreshToken());
     }
 
     private TokenResponse issueTokens(User user, IssuedRefreshToken refreshToken) {
