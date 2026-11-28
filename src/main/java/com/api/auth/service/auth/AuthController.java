@@ -1,7 +1,9 @@
 package com.api.auth.service.auth;
 
+import com.api.auth.service.ratelimit.LoginRateLimiter;
 import com.api.auth.service.user.UserResponse;
 import com.api.auth.service.user.UserService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.net.URI;
 import org.springframework.http.ResponseEntity;
@@ -18,10 +20,12 @@ public class AuthController {
 
     private final AuthService authService;
     private final UserService userService;
+    private final LoginRateLimiter rateLimiter;
 
-    public AuthController(AuthService authService, UserService userService) {
+    public AuthController(AuthService authService, UserService userService, LoginRateLimiter rateLimiter) {
         this.authService = authService;
         this.userService = userService;
+        this.rateLimiter = rateLimiter;
     }
 
     @PostMapping("/register")
@@ -31,7 +35,9 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public TokenResponse login(@Valid @RequestBody LoginRequest request) {
+    public TokenResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
+        // getRemoteAddr só considera X-Forwarded-For se server.forward-headers-strategy estiver configurado
+        rateLimiter.check(httpRequest.getRemoteAddr(), request.email());
         return authService.login(request.email(), request.password());
     }
 
