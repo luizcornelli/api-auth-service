@@ -21,6 +21,10 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  web:
+    # mensagens de validação em português, independente do locale da JVM/cliente
+    locale: pt_BR
+    locale-resolver: fixed
 
 management:
   endpoints:
