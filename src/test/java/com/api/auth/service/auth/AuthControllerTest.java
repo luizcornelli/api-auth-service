@@ -2,6 +2,7 @@ package com.api.auth.service.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verify;
 
 import com.api.auth.service.user.Role;
 import com.api.auth.service.user.UserResponse;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.oauth2.jwt.Jwt;
 
 @ExtendWith(MockitoExtension.class)
 class AuthControllerTest {
@@ -61,5 +63,24 @@ class AuthControllerTest {
         given(authService.refresh("refresh-atual")).willReturn(tokens);
 
         assertThat(controller.refresh(new RefreshRequest("refresh-atual"))).isEqualTo(tokens);
+    }
+
+    @Test
+    void deveFazerLogoutERetornar204() {
+        var jwt = Jwt.withTokenValue("access").header("alg", "RS256").subject("u").jti("jti").build();
+
+        var response = controller.logout(jwt, new LogoutRequest("refresh"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        verify(authService).logout(jwt, "refresh");
+    }
+
+    @Test
+    void deveFazerLogoutSemCorpo() {
+        var jwt = Jwt.withTokenValue("access").header("alg", "RS256").subject("u").jti("jti").build();
+
+        controller.logout(jwt, null);
+
+        verify(authService).logout(jwt, null);
     }
 }

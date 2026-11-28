@@ -15,6 +15,7 @@ import com.api.auth.service.token.AccessTokenService;
 import com.api.auth.service.token.IssuedRefreshToken;
 import com.api.auth.service.token.RefreshTokenRotation;
 import com.api.auth.service.token.RefreshTokenService;
+import com.api.auth.service.token.TokenBlacklist;
 import com.api.auth.service.user.Role;
 import com.api.auth.service.user.User;
 import com.api.auth.service.user.UserRepository;
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.Jwt;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
@@ -47,12 +49,15 @@ class AuthServiceTest {
     @Mock
     private RefreshTokenService refreshTokenService;
 
+    @Mock
+    private TokenBlacklist tokenBlacklist;
+
     private AuthService authService;
     private User user;
 
     @BeforeEach
     void setUp() {
-        authService = new AuthService(userRepository, passwordEncoder, accessTokenService, refreshTokenService,
+        authService = new AuthService(userRepository, passwordEncoder, accessTokenService, refreshTokenService, tokenBlacklist,
                 new LockoutProperties(5, Duration.ofMinutes(15)), Clock.fixed(AGORA, ZoneOffset.UTC));
         user = TestUsers.user("a@exemplo.com", Role.USER);
     }
@@ -152,5 +157,28 @@ class AuthServiceTest {
         assertThat(response.accessToken()).isEqualTo("novo.access");
         assertThat(response.refreshToken()).isEqualTo("novo-refresh");
         assertThat(response.expiresIn()).isEqualTo(900);
+    }
+
+    @Test
+    void deveColocarAccessTokenNaBlacklistERevogarRefreshNoLogout() {
+        var jwt = accessJwt(user);
+
+        authService.logout(jwt, "refresh-atual");
+
+        verify(tokenBlacklist).revoke("jti-1", AGORA.plusSeconds(900));
+        verify(refreshTokenService).revoke("refresh-atual", user.getId());
+    }
+
+    @Test
+    void deveFazerLogoutSemRefreshToken() {
+        authService.logout(accessJwt(user), null);
+
+        verify(tokenBlacklist).revoke("jti-1", AGORA.plusSeconds(900));
+        verify(refreshTokenService, never()).revoke(any(), any());
+    }
+
+    private static Jwt accessJwt(User user) {
+        return Jwt.withTokenValue("access.jwt").header("alg", "RS256").subject(user.getId().toString())
+                .jti("jti-1").issuedAt(AGORA).expiresAt(AGORA.plusSeconds(900)).build();
     }
 }

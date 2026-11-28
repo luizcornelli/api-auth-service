@@ -122,4 +122,28 @@ class RefreshTokenServiceTest {
 
         assertThatThrownBy(() -> service.rotate("inexistente")).isInstanceOf(InvalidRefreshTokenException.class);
     }
+
+    @Test
+    void deveRevogarAFamiliaDoRefreshTokenNoLogout() {
+        var user = TestUsers.user("a@exemplo.com", Role.USER);
+        var familia = UUID.randomUUID();
+        var token = new RefreshToken(user, familia, TokenHasher.sha256("token"), AGORA, AGORA.plus(Duration.ofDays(7)));
+        given(repository.findByTokenHash(TokenHasher.sha256("token"))).willReturn(Optional.of(token));
+
+        service.revoke("token", user.getId());
+
+        verify(repository).revokeFamily(familia, AGORA);
+    }
+
+    @Test
+    void deveIgnorarLogoutComRefreshTokenDeOutroUsuario() {
+        var dono = TestUsers.user("dono@exemplo.com", Role.USER);
+        var token = new RefreshToken(dono, UUID.randomUUID(), TokenHasher.sha256("token"), AGORA,
+                AGORA.plus(Duration.ofDays(7)));
+        given(repository.findByTokenHash(TokenHasher.sha256("token"))).willReturn(Optional.of(token));
+
+        service.revoke("token", UUID.randomUUID());
+
+        verify(repository, never()).revokeFamily(any(), any());
+    }
 }

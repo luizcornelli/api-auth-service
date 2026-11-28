@@ -52,6 +52,14 @@ public class RefreshTokenService {
         return new RefreshTokenRotation(user, issue(user, current.getFamilyId()));
     }
 
+    /** Logout: revoga a família do refresh token, se ele pertencer ao usuário autenticado. */
+    @Transactional
+    public void revoke(String rawToken, UUID userId) {
+        repository.findByTokenHash(TokenHasher.sha256(rawToken))
+                .filter(token -> token.getUser().getId().equals(userId))
+                .ifPresent(token -> repository.revokeFamily(token.getFamilyId(), clock.instant()));
+    }
+
     private IssuedRefreshToken issue(User user, UUID familyId) {
         var now = clock.instant();
         var raw = TokenHasher.randomToken();

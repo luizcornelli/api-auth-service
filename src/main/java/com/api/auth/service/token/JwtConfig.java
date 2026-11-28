@@ -11,7 +11,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.Resource;
 import org.springframework.security.converter.RsaKeyConverters;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
 @Configuration(proxyBeanMethods = false)
 class JwtConfig {
@@ -26,6 +30,16 @@ class JwtConfig {
     @Bean
     JwtEncoder jwtEncoder(RsaKeys rsaKeys) {
         return rsaKeys.jwtEncoder();
+    }
+
+    /** Valida assinatura, expiração, emissor e a blacklist do Redis. */
+    @Bean
+    JwtDecoder jwtDecoder(RsaKeys rsaKeys, JwtProperties properties, TokenBlacklist blacklist) {
+        var decoder = NimbusJwtDecoder.withPublicKey(rsaKeys.publicKey()).build();
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefaultWithIssuer(properties.issuer()),
+                new BlacklistJwtValidator(blacklist)));
+        return decoder;
     }
 
     private static KeyPair loadOrGenerate(JwtProperties properties) throws IOException {
