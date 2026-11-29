@@ -15,6 +15,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
 
 @ExtendWith(MockitoExtension.class)
 class AdminUserControllerTest {
@@ -56,5 +58,13 @@ class AdminUserControllerTest {
         given(userService.updateRoles(id, Set.of(Role.ADMIN))).willReturn(user);
 
         assertThat(controller.updateRoles(id, new UpdateRolesRequest(Set.of(Role.ADMIN)))).isEqualTo(user);
+    }
+
+    @Test
+    void deveMapearAtualizacaoDeRolesEmAdminUsersIdRoles() throws Exception {
+        var metodo = AdminUserController.class.getMethod("updateRoles", UUID.class, UpdateRolesRequest.class);
+
+        assertThat(AdminUserController.class.getAnnotation(RequestMapping.class).value()).containsExactly("/admin/users");
+        assertThat(metodo.getAnnotation(PutMapping.class).value()).containsExactly("/{id}/roles");
     }
 }

@@ -36,6 +36,10 @@ management:
       probes:
         enabled: true
 
+springdoc:
+  # não copia as respostas do GlobalExceptionHandler para todo endpoint: cada um declara as suas
+  override-with-generic-response: false
+
 app:
   jwt:
     issuer: ${JWT_ISSUER:http://localhost:8080}
