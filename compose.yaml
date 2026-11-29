@@ -7,7 +7,8 @@ services:
       - 'POSTGRES_PASSWORD=auth'
     ports:
       - '5432:5432'
-  redis:
-    image: 'redis:8-alpine'
+  # Valkey (BSD-3-Clause, Linux Foundation): compatível com o protocolo do Redis
+  valkey:
+    image: 'valkey/valkey:8-alpine'
     ports:
       - '6379:6379'

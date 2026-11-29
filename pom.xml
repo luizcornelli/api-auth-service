@@ -19,6 +19,8 @@
 		<java.version>25</java.version>
 		<springdoc.version>3.2.1</springdoc.version>
 		<bucket4j.version>8.23.0</bucket4j.version>
+		<!-- Última versão Apache-2.0. A partir da 5.0 o Liquibase usa a FSL, que não é open source (OSI). -->
+		<liquibase.version>4.33.0</liquibase.version>
 		<argLine/>
 	</properties>
 
