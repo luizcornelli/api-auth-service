@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="470" viewBox="0 0 680 470" role="img"><title>Arquitetura de alto nível do auth-service</title><desc>O cliente faz login no auth-service e envia o token para outras APIs. O auth-service usa PostgreSQL e Redis e publica a chave pública via JWKS, que as outras APIs usam para validar o token.</desc>
+<style>
+svg{--t:#888780;--arr:#73726c}
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+.th{font-size:14px;font-weight:500;fill:#2C2C2A}
+.ts{font-size:12px;font-weight:400;fill:#5F5E5A}
+.arr{stroke:var(--arr);stroke-width:1.5;fill:none}
+.c-gray>rect{fill:#F1EFE8;stroke:#5F5E5A}.c-gray>.th{fill:#444441}.c-gray>.ts{fill:#5F5E5A}
+.c-purple>rect{fill:#EEEDFE;stroke:#534AB7}.c-purple>.th{fill:#3C3489}.c-purple>.ts{fill:#534AB7}
+.c-teal>rect{fill:#E1F5EE;stroke:#0F6E56}.c-teal>.th{fill:#085041}.c-teal>.ts{fill:#0F6E56}
+.c-red>rect{fill:#FCEBEB;stroke:#A32D2D}.c-red>.th{fill:#791F1F}.c-red>.ts{fill:#A32D2D}
+@media (prefers-color-scheme:dark){
+svg{--t:#888780;--arr:#B4B2A9}
+.th{fill:#F1EFE8}.ts{fill:#B4B2A9}
+.c-gray>rect{fill:#444441;stroke:#B4B2A9}.c-gray>.th{fill:#F1EFE8}.c-gray>.ts{fill:#D3D1C7}
+.c-purple>rect{fill:#3C3489;stroke:#AFA9EC}.c-purple>.th{fill:#EEEDFE}.c-purple>.ts{fill:#CECBF6}
+.c-teal>rect{fill:#085041;stroke:#5DCAA5}.c-teal>.th{fill:#E1F5EE}.c-teal>.ts{fill:#9FE1CB}
+.c-red>rect{fill:#791F1F;stroke:#F09595}.c-red>.th{fill:#FCEBEB}.c-red>.ts{fill:#F7C1C1}}
+</style>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<g class="c-gray"><rect x="240" y="30" width="200" height="56" rx="8" stroke-width="0.5"/><text class="th" x="340" y="48" text-anchor="middle" dominant-baseline="central">Cliente</text><text class="ts" x="340" y="68" text-anchor="middle" dominant-baseline="central">Front, app, Postman</text></g>
+<line x1="300" y1="86" x2="300" y2="128" class="arr" marker-end="url(#arrow)"/>
+<text class="ts" x="292" y="110" text-anchor="end" dominant-baseline="central">Login, refresh</text>
+<path d="M420 86 L420 110 L550 110 L550 158" fill="none" class="arr" marker-end="url(#arrow)"/>
+<text class="ts" x="558" y="134" dominant-baseline="central">Bearer token</text>
+<g class="c-purple"><rect x="40" y="130" width="360" height="170" rx="20" stroke-width="0.5"/><text class="th" x="60" y="154" dominant-baseline="central">auth-service</text><text class="ts" x="60" y="172" dominant-baseline="central">Spring Boot 4.2, Java 25</text></g>
+<g class="c-gray"><rect x="60" y="196" width="150" height="56" rx="8" stroke-width="0.5"/><text class="th" x="135" y="214" text-anchor="middle" dominant-baseline="central">Auth e usuários</text><text class="ts" x="135" y="234" text-anchor="middle" dominant-baseline="central">Login, roles</text></g>
+<g class="c-gray"><rect x="230" y="196" width="150" height="56" rx="8" stroke-width="0.5"/><text class="th" x="305" y="214" text-anchor="middle" dominant-baseline="central">JWKS</text><text class="ts" x="305" y="234" text-anchor="middle" dominant-baseline="central">Chave pública</text></g>
+<g class="c-purple"><rect x="460" y="160" width="180" height="56" rx="8" stroke-width="0.5"/><text class="th" x="550" y="178" text-anchor="middle" dominant-baseline="central">Outras APIs</text><text class="ts" x="550" y="198" text-anchor="middle" dominant-baseline="central">Validam JWT via JWKS</text></g>
+<line x1="458" y1="224" x2="384" y2="224" class="arr" marker-end="url(#arrow)" stroke-dasharray="4 3"/>
+<line x1="125" y1="300" x2="125" y2="358" class="arr" marker-end="url(#arrow)"/>
+<line x1="315" y1="300" x2="315" y2="358" class="arr" marker-end="url(#arrow)"/>
+<g class="c-teal"><rect x="40" y="360" width="170" height="56" rx="8" stroke-width="0.5"/><text class="th" x="125" y="378" text-anchor="middle" dominant-baseline="central">PostgreSQL</text><text class="ts" x="125" y="398" text-anchor="middle" dominant-baseline="central">Users, refresh tokens</text></g>
+<g class="c-teal"><rect x="230" y="360" width="170" height="56" rx="8" stroke-width="0.5"/><text class="th" x="315" y="378" text-anchor="middle" dominant-baseline="central">Redis</text><text class="ts" x="315" y="398" text-anchor="middle" dominant-baseline="central">Blacklist, rate limit</text></g>
+<path d="M550 216 L550 388 L404 388" fill="none" class="arr" marker-end="url(#arrow)" stroke-dasharray="4 3"/>
+<text class="ts" x="542" y="300" text-anchor="end" dominant-baseline="central">Blacklist (opcional)</text>
+<text class="ts" x="40" y="446" dominant-baseline="central">Roxo = serviços, verde = armazenamento, tracejado = leitura ocasional ou opcional</text>
+</svg>
