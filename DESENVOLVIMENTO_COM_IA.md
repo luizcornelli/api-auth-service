@@ -58,9 +58,9 @@ perguntas → especificação → confirmação → TDD por funcionalidade → v
 ### Números
 
 - 25 perguntas de múltipla escolha ao longo do projeto, 16 delas antes de qualquer código.
-- 80 testes unitários em 19 classes, todos com nome iniciado por `deve`
+- 95 testes unitários em 21 classes, todos com nome iniciado por `deve`
   (ex.: `deveRevogarAFamiliaInteiraQuandoTokenJaUsadoForReutilizado`).
-- 50 classes de produção, 3 changesets Liquibase.
+- 51 classes de produção, 3 changesets Liquibase.
 - Commits granulares numa branch própria: esqueleto, um por funcionalidade (usuário, login,
   refresh, logout, rate limit, controllers e segurança), documentação e a troca para open source.
 
@@ -109,6 +109,20 @@ conscientemente. A versão foi fixada na 4.33.0 com TDD: primeiro o teste
 e o teste passou. Ele protege a decisão contra uma atualização distraída. Detalhes em
 [DEPLOY_PLANNING.md](DEPLOY_PLANNING.md#política-somente-open-source).
 
+**5. Um defeito introduzido pela própria IA, pego na verificação visual.** Ao adicionar as
+anotações do Swagger com um script, a IA usou uma f-string do Python que interpretou o `{id}` de
+`@PutMapping("/{id}/roles")` como código e gravou `/<built-in function id>/roles`. Os 94 testes
+passaram, porque os testes de controller chamam o método diretamente e não passam pelo
+mapeamento HTTP. O defeito apareceu no screenshot do Swagger UI. Antes de corrigir, a IA escreveu
+o teste `deveMapearAtualizacaoDeRolesEmAdminUsersIdRoles`, viu-o falhar com o caminho errado e só
+então corrigiu. A rota foi conferida com uma chamada real (200). O defeito nunca chegou a um commit.
+
+**6. O Swagger descrevia os erros com o tipo errado.** O springdoc associava o tipo de sucesso
+(ex.: `TokenResponse`) a todas as respostas, inclusive 401 e 429, e copiava 401 e 403 para
+endpoints públicos como o JWKS. A correção ficou num só lugar
+(`ProblemDetailResponsesCustomizer`, com teste antes): erros passam a ser `ProblemDetail` em
+`application/problem+json`, e cada endpoint lista só as respostas que pode dar.
+
 ## 5. Transparência: onde o processo não seguiu a regra
 
 - **O "red" do TDD foi, na maioria, erro de compilação.** Os testes de cada funcionalidade foram
@@ -118,6 +132,8 @@ e o teste passou. Ele protege a decisão contra uma atualização distraída. De
   diretamente. O teste de `@PreAuthorize` só confere que a anotação está lá. Mapeamento de rotas,
   filtros de segurança, Liquibase e Valkey foram verificados manualmente. Essa é a consequência
   direta de não ter testes de integração.
+- **Edições em lote por script são arriscadas.** O defeito do item 5 da seção 4 veio de uma
+  substituição de texto feita sem revisar o resultado. Mapeamentos HTTP não tinham teste.
 - **O acesso ao Valkey é mockado nos testes da blacklist** (`StringRedisTemplate`). O rate limiter usa buckets reais do Bucket4j em
   memória, mas a integração com o Valkey só foi verificada manualmente.
 - **Uma melhoria entrou sem eu pedir:** o detalhamento dos erros de validação (item 3 acima). Foi

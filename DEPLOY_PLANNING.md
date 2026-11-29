@@ -93,7 +93,9 @@ Decisões que importam para a operação:
 | Saúde | `GET /actuator/health` | público |
 
 - **Paginação:** `GET /admin/users` aceita `page` (começa em 0) e `size` (padrão 20).
-- **Documentação interativa:** `/swagger-ui.html` e especificação em `/v3/api-docs`.
+- **Documentação interativa:** `/swagger-ui.html` e especificação em `/v3/api-docs`. Cada
+  endpoint traz resumo, descrição e as respostas possíveis. Erros são descritos como `ProblemDetail`
+  em `application/problem+json`.
 
 ## 4. Configuração
 
