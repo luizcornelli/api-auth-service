@@ -7,16 +7,16 @@ relacionam, como os dados fluem e onde cada parte roda. O resumo está em
 
 ## 1. Contexto
 
-![Visão geral: cliente, auth-service, PostgreSQL, Redis e outras APIs](diagramas/hld-visao-geral.svg)
+![Visão geral: cliente, auth-service, PostgreSQL, Valkey e outras APIs](diagramas/hld-visao-geral.svg)
 
 | Ator ou sistema | Papel |
 |---|---|
 | Cliente (front-end, app, Postman) | Cadastra, faz login, renova e encerra a sessão. Envia o access token às outras APIs |
 | Outras APIs | Validam o JWT localmente com a chave pública do JWKS |
 | PostgreSQL 18 | Usuários, roles, tentativas de login e refresh tokens |
-| Redis 8 | Blacklist de access tokens e buckets do rate limit |
+| Valkey 8 (fork open source do Redis, BSD-3-Clause) | Blacklist de access tokens e buckets do rate limit |
 
-O serviço não chama nenhum sistema externo além do PostgreSQL e do Redis: não envia e-mail e não
+O serviço não chama nenhum sistema externo além do PostgreSQL e do Valkey: não envia e-mail e não
 usa fila.
 
 ## 2. Ordem de uso
@@ -53,7 +53,7 @@ flowchart TB
         modulos --> lettuce
     end
     db[("PostgreSQL 18")]
-    redis[("Redis 8")]
+    redis[("Valkey 8")]
     jpa -- "leitura e escrita" --> db
     liquibase -- "DDL dos changesets" --> db
     lettuce -- "blacklist e buckets" --> redis
@@ -64,7 +64,7 @@ flowchart TB
 | auth-service (Spring Boot 4.2) | Recebe HTTP, autentica, emite e valida tokens, aplica regras e devolve JSON ou `ProblemDetail` |
 | Liquibase | Versiona o schema. O Hibernate só valida (`ddl-auto=validate`) |
 | PostgreSQL | Guarda os dados e garante unicidade de e-mail e de hash de refresh token |
-| Redis | Estado efêmero com TTL: nada nele precisa sobreviver além da validade dos tokens |
+| Valkey | Estado efêmero com TTL: nada nele precisa sobreviver além da validade dos tokens |
 
 ## 4. Módulos (package by feature)
 
@@ -75,7 +75,7 @@ flowchart LR
     auth["auth<br/>login, refresh, logout, cadastro, lockout"]
     user["user<br/>User, roles, /users/me, /admin/users"]
     token["token<br/>JWT, chaves RSA, refresh, blacklist"]
-    ratelimit["ratelimit<br/>Bucket4j + Redis"]
+    ratelimit["ratelimit<br/>Bucket4j + Valkey"]
     security["security<br/>filtros, roles, JWKS"]
     common["common<br/>ProblemDetail, paginação, Clock"]
 
@@ -88,7 +88,7 @@ flowchart LR
 ```
 
 - **Sem ciclos:** `auth` orquestra; `token` e `ratelimit` não conhecem `auth`.
-- **Ponto de troca isolado:** o rate limiter depende da interface `BucketResolver`. Trocar o Redis
+- **Ponto de troca isolado:** o rate limiter depende da interface `BucketResolver`. Trocar o Valkey
   por outro backend do Bucket4j (ou por buckets locais nos testes) não muda a regra.
 - **Tempo injetado:** todos os módulos usam `java.time.Clock`, o que deixa expiração, bloqueio e
   TTL determinísticos nos testes.
@@ -101,9 +101,9 @@ flowchart LR
 
 ### Login
 
-![Fluxo de login: rate limit no Redis, senha e bloqueio no PostgreSQL, emissão dos tokens](diagramas/fluxo-login.svg)
+![Fluxo de login: rate limit no Valkey, senha e bloqueio no PostgreSQL, emissão dos tokens](diagramas/fluxo-login.svg)
 
-- **Ordem das verificações:** rate limit (Redis, barato) → conta bloqueada → senha (BCrypt, caro).
+- **Ordem das verificações:** rate limit (Valkey, barato) → conta bloqueada → senha (BCrypt, caro).
 - **Falha gravada mesmo com erro:** `@Transactional(noRollbackFor = InvalidCredentialsException.class)`
   garante que a tentativa errada seja contada, apesar de a requisição terminar em 401.
 - **Sem enumeração de e-mails:** e-mail desconhecido e senha errada geram a mesma resposta. Para
@@ -165,7 +165,7 @@ erDiagram
     }
 ```
 
-**No Redis** (somente chaves com TTL):
+**No Valkey** (somente chaves com TTL):
 
 | Chave | Valor | TTL |
 |---|---|---|
@@ -179,7 +179,7 @@ erDiagram
 flowchart LR
     subgraph dev["dev (máquina local)"]
         mvnw["./mvnw spring-boot:run"] --> pgdev[("PostgreSQL<br/>compose.yaml")]
-        mvnw --> rdev[("Redis<br/>compose.yaml")]
+        mvnw --> rdev[("Valkey<br/>compose.yaml")]
         keys["Chave RSA efêmera<br/>(gerada no startup)"] -.-> mvnw
     end
     subgraph test["test (./mvnw test)"]
@@ -188,12 +188,12 @@ flowchart LR
     subgraph prod["prod (planejado)"]
         proxy["Proxy reverso / TLS"] --> jar["java -jar<br/>N instâncias"]
         jar --> pgprod[("PostgreSQL gerenciado")]
-        jar --> rprod[("Redis gerenciado")]
+        jar --> rprod[("Valkey gerenciado")]
         cofre["Cofre de segredos<br/>chaves RSA, senhas"] -.-> jar
     end
 ```
 
-| Ambiente | Banco e Redis | Chave RSA | Swagger |
+| Ambiente | Banco e Valkey | Chave RSA | Swagger |
 |---|---|---|---|
 | dev | containers do `compose.yaml` | gerada a cada startup | ligado |
 | test | nenhum (testes unitários) | gerada no teste | — |
@@ -204,14 +204,14 @@ flowchart LR
 | Atributo | Como é atendido |
 |---|---|
 | **Segurança** | RS256 com JWKS, refresh opaco guardado como hash, rotação com detecção de reuso, blacklist no logout, rate limit, bloqueio de conta, sem enumeração de e-mails, senhas BCrypt |
-| **Escalabilidade horizontal** | Estado compartilhado fica no Postgres e no Redis; o serviço não guarda sessão em memória |
-| **Desempenho** | Outras APIs validam tokens sem chamar o serviço; blacklist e rate limit em memória (Redis); virtual threads |
+| **Escalabilidade horizontal** | Estado compartilhado fica no Postgres e no Valkey; o serviço não guarda sessão em memória |
+| **Desempenho** | Outras APIs validam tokens sem chamar o serviço; blacklist e rate limit em memória (Valkey); virtual threads |
 | **Consistência** | `SELECT ... FOR UPDATE` na rotação; constraints únicas no banco |
 | **Padrões abertos** | OAuth2 Bearer, JWT/JWS, JWKS, RFC 9457 |
 | **Testabilidade** | Relógio injetado, `BucketResolver` substituível, JWT testado com assinatura real |
 
 **Lacunas conhecidas (alto nível):**
-- testes de integração (Postgres, Redis e filtros de segurança só foram verificados manualmente);
+- testes de integração (Postgres, Valkey e filtros de segurança só foram verificados manualmente);
 - profiles por ambiente (Swagger e geração de chave efêmera continuam ativos em qualquer ambiente);
 - rotação de chaves RSA com mais de um `kid` publicado;
 - outras APIs não enxergam a blacklist de logout;

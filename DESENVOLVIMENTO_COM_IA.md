@@ -33,7 +33,7 @@ perguntas → especificação → confirmação → TDD por funcionalidade → v
 | Perguntas | 4 rodadas de perguntas de múltipla escolha, cada uma com uma opção recomendada e o trade-off das outras | Escolhi cada opção. Em algumas recusei a recomendação |
 | Especificação | Consolidou as respostas numa especificação única (stack, endpoints, regras, testes) e disse o que tinha assumido sozinha (limites do rate limit e do bloqueio) | Pedi ajustes: TDD, só testes unitários, nomes `deve...` |
 | TDD | Para cada funcionalidade: testes primeiro, execução falhando (red), implementação (green), execução passando | Acompanhei pelo plano de tarefas |
-| Verificação manual | Subiu Postgres e Redis reais e exercitou cada fluxo com `curl`, conferindo também o banco e o Redis | Avaliei os achados |
+| Verificação manual | Subiu Postgres e Redis reais (depois Valkey) e exercitou cada fluxo com `curl`, conferindo também o banco e as chaves gravadas | Avaliei os achados |
 | Commit | Um commit por funcionalidade, numa branch própria | Push e PR ficam comigo |
 
 ### Decisões que foram minhas, não da IA
@@ -50,14 +50,19 @@ perguntas → especificação → confirmação → TDD por funcionalidade → v
 - **Funcionalidades além do pedido:** cadastro público, administração de roles, `/users/me` e
   bloqueio de conta por tentativas foram escolhas minhas numa pergunta de múltipla escolha.
 - **Nome do pacote** `com.api.auth.service`, digitado por mim fora das opções sugeridas.
+- **Somente open source.** Depois que a IA apontou as licenças do Liquibase 5 (FSL) e do Redis 8
+  (AGPLv3/RSALv2/SSPLv1), decidi que a stack inteira deveria ter licenças aprovadas pela OSI. A
+  IA testou as alternativas antes de perguntar (Liquibase 4.33.0 e Valkey 8 rodando todos os
+  fluxos) e eu escolhi as duas. O custo aceito: a 4.33.0 não recebe mais correções.
 
 ### Números
 
-- 23 perguntas de múltipla escolha ao longo do projeto, 16 delas antes de qualquer código.
-- 79 testes unitários em 18 classes, todos com nome iniciado por `deve`
+- 25 perguntas de múltipla escolha ao longo do projeto, 16 delas antes de qualquer código.
+- 80 testes unitários em 19 classes, todos com nome iniciado por `deve`
   (ex.: `deveRevogarAFamiliaInteiraQuandoTokenJaUsadoForReutilizado`).
 - 50 classes de produção, 3 changesets Liquibase.
-- 8 commits: esqueleto, usuário, login, refresh, logout, rate limit, controllers/segurança, docs.
+- Commits granulares numa branch própria: esqueleto, um por funcionalidade (usuário, login,
+  refresh, logout, rate limit, controllers e segurança), documentação e a troca para open source.
 
 ## 3. Controles usados
 
@@ -67,7 +72,7 @@ perguntas → especificação → confirmação → TDD por funcionalidade → v
 | **Segredos** | Nenhum segredo versionado. Chaves `*.pem` no `.gitignore`. Credenciais de exemplo são fictícias |
 | **Proteção de dados** | Testes e exemplos usam e-mails fictícios. Senhas e refresh tokens nunca são guardados em claro |
 | **Git** | Trabalho numa branch (`feature/auth-service`), commits por funcionalidade, sem push |
-| **Verificação** | Além dos testes, cada fluxo foi exercitado contra Postgres e Redis reais, conferindo o estado gravado |
+| **Verificação** | Além dos testes, cada fluxo foi exercitado contra Postgres e Valkey reais, conferindo o estado gravado |
 
 Este projeto **não** teve o conjunto de regras em `.claude/` (persona, segurança, padrões de
 código, bloqueio de leitura de `.env` etc.) que uso no api-library. Os controles acima foram
@@ -97,8 +102,12 @@ verificação manual: depois de 5 senhas erradas, o banco mostrava `failed_login
   bloqueio aparecer. Ficou documentado.
 
 **4. Licença do Liquibase.** Ao montar a tabela de stack, a IA leu a licença no POM e encontrou
-FSL-1.1-ALv2: a partir da versão 5.0, o Liquibase deixou de ser open source no sentido OSI. A
-decisão sobre isso está pendente no [DEPLOY_PLANNING.md](DEPLOY_PLANNING.md#1-stack).
+FSL-1.1-ALv2: a partir da versão 5.0, o Liquibase deixou de ser open source no sentido OSI. O
+Spring Boot 4.2 traz a 5.0.4 por padrão, então ninguém tinha escolhido essa licença
+conscientemente. A versão foi fixada na 4.33.0 com TDD: primeiro o teste
+`deveUsarLiquibase4ComLicencaApache` falhou com a 5.0.4, depois a versão foi fixada no `pom.xml`
+e o teste passou. Ele protege a decisão contra uma atualização distraída. Detalhes em
+[DEPLOY_PLANNING.md](DEPLOY_PLANNING.md#política-somente-open-source).
 
 ## 5. Transparência: onde o processo não seguiu a regra
 
@@ -107,10 +116,10 @@ decisão sobre isso está pendente no [DEPLOY_PLANNING.md](DEPLOY_PLANNING.md#1-
   própria.
 - **A proteção HTTP não tem teste automatizado.** Os controllers são testados chamando os métodos
   diretamente. O teste de `@PreAuthorize` só confere que a anotação está lá. Mapeamento de rotas,
-  filtros de segurança, Liquibase e Redis foram verificados manualmente. Essa é a consequência
+  filtros de segurança, Liquibase e Valkey foram verificados manualmente. Essa é a consequência
   direta de não ter testes de integração.
-- **O Redis é mockado nos testes da blacklist.** O rate limiter usa buckets reais do Bucket4j em
-  memória, mas a integração com o Redis só foi verificada manualmente.
+- **O acesso ao Valkey é mockado nos testes da blacklist** (`StringRedisTemplate`). O rate limiter usa buckets reais do Bucket4j em
+  memória, mas a integração com o Valkey só foi verificada manualmente.
 - **Uma melhoria entrou sem eu pedir:** o detalhamento dos erros de validação (item 3 acima). Foi
   feita com teste e está registrada no commit, mas não passou pela especificação.
 - **A recomendação inicial de versão estava desatualizada** (Spring Boot 4.0). Foi corrigida

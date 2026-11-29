@@ -1,10 +1,10 @@
 # Auth Service
 
 Serviço de autenticação e autorização em Java 25 e Spring Boot 4.2: login com JWT RS256, refresh
-token com rotação, roles com `@PreAuthorize`, blacklist de logout e rate limiting no Redis, e
-migrations com Liquibase.
+token com rotação, roles com `@PreAuthorize`, blacklist de logout e rate limiting no Valkey, e
+migrations com Liquibase. Toda a stack é open source (licenças aprovadas pela OSI).
 
-![Visão geral: cliente, auth-service, PostgreSQL, Redis e outras APIs](docs/diagramas/hld-visao-geral.svg)
+![Visão geral: cliente, auth-service, PostgreSQL, Valkey e outras APIs](docs/diagramas/hld-visao-geral.svg)
 
 ## Documentação
 

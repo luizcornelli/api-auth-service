@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="470" viewBox="0 0 680 470" role="img"><title>Arquitetura de alto nível do auth-service</title><desc>O cliente faz login no auth-service e envia o token para outras APIs. O auth-service usa PostgreSQL e Redis e publica a chave pública via JWKS, que as outras APIs usam para validar o token.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="470" viewBox="0 0 680 470" role="img"><title>Arquitetura de alto nível do auth-service</title><desc>O cliente faz login no auth-service e envia o token para outras APIs. O auth-service usa PostgreSQL e Valkey e publica a chave pública via JWKS, que as outras APIs usam para validar o token.</desc>
 <style>
 svg{--t:#888780;--arr:#73726c}
 text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
@@ -31,7 +31,7 @@ svg{--t:#888780;--arr:#B4B2A9}
 <line x1="125" y1="300" x2="125" y2="358" class="arr" marker-end="url(#arrow)"/>
 <line x1="315" y1="300" x2="315" y2="358" class="arr" marker-end="url(#arrow)"/>
 <g class="c-teal"><rect x="40" y="360" width="170" height="56" rx="8" stroke-width="0.5"/><text class="th" x="125" y="378" text-anchor="middle" dominant-baseline="central">PostgreSQL</text><text class="ts" x="125" y="398" text-anchor="middle" dominant-baseline="central">Users, refresh tokens</text></g>
-<g class="c-teal"><rect x="230" y="360" width="170" height="56" rx="8" stroke-width="0.5"/><text class="th" x="315" y="378" text-anchor="middle" dominant-baseline="central">Redis</text><text class="ts" x="315" y="398" text-anchor="middle" dominant-baseline="central">Blacklist, rate limit</text></g>
+<g class="c-teal"><rect x="230" y="360" width="170" height="56" rx="8" stroke-width="0.5"/><text class="th" x="315" y="378" text-anchor="middle" dominant-baseline="central">Valkey</text><text class="ts" x="315" y="398" text-anchor="middle" dominant-baseline="central">Blacklist, rate limit</text></g>
 <path d="M550 216 L550 388 L404 388" fill="none" class="arr" marker-end="url(#arrow)" stroke-dasharray="4 3"/>
 <text class="ts" x="542" y="300" text-anchor="end" dominant-baseline="central">Blacklist (opcional)</text>
 <text class="ts" x="40" y="446" dominant-baseline="central">Roxo = serviços, verde = armazenamento, tracejado = leitura ocasional ou opcional</text>

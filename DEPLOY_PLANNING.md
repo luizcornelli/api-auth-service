@@ -1,6 +1,6 @@
 # Auth Service: stack e planejamento de deploy
 
-Serviço de autenticação e autorização com JWT, refresh token, roles, Redis e Liquibase. Este
+Serviço de autenticação e autorização com JWT, refresh token, roles, Valkey e Liquibase. Este
 documento descreve a stack, mostra como rodar o projeto localmente e lista o que precisa existir
 antes de um deploy em produção.
 
@@ -18,8 +18,8 @@ antes de um deploy em produção.
 | Validação | Jakarta Bean Validation + Hibernate Validator | 9.1.6 | Apache-2.0 |
 | Banco de dados | PostgreSQL | 18 (imagem Docker) | PostgreSQL License |
 | Driver | PostgreSQL JDBC | 42.7.14 | BSD-2-Clause |
-| Migrations | Liquibase | 5.0.4 | **FSL-1.1-ALv2** (ver nota abaixo) |
-| Cache / estado efêmero | Redis | 8 (imagem Docker) | **AGPLv3 / RSALv2 / SSPLv1** (ver nota abaixo) |
+| Migrations | Liquibase | 4.33.0 (fixada) | Apache-2.0 |
+| Cache / estado efêmero | Valkey (compatível com o protocolo do Redis) | 8.1 (imagem Docker) | BSD-3-Clause |
 | ↳ Cliente | Spring Data Redis + Lettuce | 4.2.0 / 7.8.0 | Apache-2.0 / MIT |
 | Rate limiting | Bucket4j (`bucket4j_jdk17-lettuce`) | 8.23.0 | Apache-2.0 |
 | Documentação | springdoc-openapi (Swagger UI) | 3.2.1 | Apache-2.0 |
@@ -27,19 +27,30 @@ antes de um deploy em produção.
 | Testes | JUnit Jupiter / Mockito / AssertJ | 6.1.3 / 5.24.0 / 3.27.7 | EPL-2.0 / MIT / Apache-2.0 |
 | Ambiente local | Docker + Docker Compose | — | — |
 
-As versões gerenciadas pelo Spring Boot vêm do BOM `spring-boot-dependencies:4.2.0`. Em
-2026-11-29, nenhuma das bibliotecas acima tinha CVE conhecida na base do OSV.
+As versões gerenciadas pelo Spring Boot vêm do BOM `spring-boot-dependencies:4.2.0`, exceto o
+Liquibase, fixado no `pom.xml`. Em 2026-11-29, nenhuma das bibliotecas acima tinha CVE conhecida
+na base do OSV.
 
-**Notas de licença (decisão pendente):**
-- **Liquibase 5 não é open source no sentido OSI.** A partir da versão 5.0 a licença é a
-  Functional Source License (FSL-1.1-ALv2): o uso interno é permitido, mas é proibido oferecer
-  um produto que concorra com o Liquibase. Cada versão vira Apache-2.0 dois anos depois do
-  lançamento. Para este serviço o uso é permitido. Se a política for usar só licenças OSI, as
-  alternativas são fixar o Liquibase 4.x (Apache-2.0, sem novas correções) ou usar o Flyway.
-- **Redis 8** é distribuído sob AGPLv3, RSALv2 ou SSPLv1, à escolha. Usá-lo como servidor sem
-  modificá-lo não gera obrigação para o código do auth-service. Quem preferir uma licença
-  permissiva pode avaliar o Valkey (BSD-3-Clause), que mantém o protocolo do Redis. A
-  compatibilidade com este serviço não foi testada.
+### Política: somente open source
+
+Toda a stack usa licenças aprovadas pela OSI. Duas trocas foram feitas para isso:
+
+- **Liquibase 5 → 4.33.0.** A partir da 5.0, o Liquibase usa a Functional Source License
+  (FSL-1.1-ALv2), que não é open source no sentido OSI. O Spring Boot 4.2 traz a 5.0.4 por
+  padrão, então a versão é fixada no `pom.xml` (`liquibase.version`). O teste
+  `DependenciasOpenSourceTest` falha se alguém voltar para a 5.x.
+  - **Custo:** a 4.33.0 (julho de 2025) é a última versão Apache-2.0 e não recebe mais correções.
+    Se aparecer uma CVE nela, a saída é migrar para o Flyway (Apache-2.0, gerenciado pelo Boot).
+- **Redis → Valkey 8.** O Redis 8 é distribuído sob AGPLv3, RSALv2 ou SSPLv1. A AGPLv3 é open
+  source, mas copyleft. O Valkey é o fork do Redis mantido pela Linux Foundation, sob
+  BSD-3-Clause, e usa o mesmo protocolo.
+  - **Custo nenhum no código:** a aplicação continua usando Spring Data Redis, Lettuce e Bucket4j,
+    e as propriedades seguem `spring.data.redis.*` e `REDIS_HOST` / `REDIS_PORT`. Só a imagem do
+    `compose.yaml` mudou.
+  - Todos os fluxos (blacklist, rate limit, Docker Compose no `spring-boot:run`) foram
+    verificados manualmente com o Valkey 8.1.
+
+Ao adicionar qualquer dependência nova, confira a licença no POM ou no repositório oficial antes.
 
 ## 2. Arquitetura
 
@@ -56,9 +67,9 @@ Decisões que importam para a operação:
     SHA-256.
 - **Rotação do refresh:** cada uso gera um novo token da mesma família. Reapresentar um token já
   usado revoga a família inteira. A linha é travada com `SELECT ... FOR UPDATE`.
-- **Logout:** o `jti` do access token vai para o Redis com TTL igual ao tempo que resta para ele
+- **Logout:** o `jti` do access token vai para o Valkey com TTL igual ao tempo que resta para ele
   expirar. A validação de todo token consulta essa blacklist.
-- **Rate limit:** 10 tentativas de login por minuto por IP e 5 por e-mail (Bucket4j no Redis).
+- **Rate limit:** 10 tentativas de login por minuto por IP e 5 por e-mail (Bucket4j no Valkey).
   Ao exceder, a resposta é 429 com `Retry-After`.
 - **Bloqueio de conta:** 5 senhas erradas seguidas bloqueiam a conta por 15 minutos (423).
   - Com os limites padrão, o rate limit por e-mail barra a 6ª tentativa antes que o 423 apareça.
@@ -93,7 +104,7 @@ ambiente. Não há profiles por ambiente (ver seção 6, "Lacunas").
 |---|---|---|---|
 | `DB_URL` | em prod | `jdbc:postgresql://localhost:5432/auth` | URL JDBC |
 | `DB_USERNAME` / `DB_PASSWORD` | em prod | `auth` / `auth` | Credenciais do banco |
-| `REDIS_HOST` / `REDIS_PORT` | em prod | `localhost` / `6379` | Endereço do Redis |
+| `REDIS_HOST` / `REDIS_PORT` | em prod | `localhost` / `6379` | Endereço do Valkey |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | não | vazio | Cria o primeiro ADMIN no startup, se não existir |
 | `JWT_ISSUER` | em prod | `http://localhost:8080` | Claim `iss`, validado em todo token |
 | `JWT_KEY_ID` | não | `auth-service-key` | `kid` publicado no JWKS |
@@ -114,7 +125,7 @@ Nenhum segredo fica versionado. Arquivos `*.pem` estão no `.gitignore`.
 ### Passo a passo
 Rode todos os comandos na raiz do projeto.
 
-1. Suba o PostgreSQL e o Redis:
+1. Suba o PostgreSQL e o Valkey:
 
    ```bash
    docker compose up -d
@@ -187,7 +198,7 @@ docker compose down -v
 | Sintoma | Causa provável | Solução |
 |---|---|---|
 | `Connection to localhost:5432 refused` ao rodar `java -jar` | O suporte a Docker Compose do Spring Boot não vai para o jar | Rode `docker compose up -d` antes |
-| `Bind for 0.0.0.0:5432 failed: port is already allocated` | Outro PostgreSQL na porta 5432 (ou Redis na 6379) | Pare o outro serviço ou mude a porta no `compose.yaml` e em `DB_URL` / `REDIS_PORT` |
+| `Bind for 0.0.0.0:5432 failed: port is already allocated` | Outro PostgreSQL na porta 5432 (ou Redis/Valkey na 6379) | Pare o outro serviço ou mude a porta no `compose.yaml` e em `DB_URL` / `REDIS_PORT` |
 | Tokens antigos dão 401 depois de reiniciar o serviço | Sem chaves configuradas, um par RSA novo é gerado a cada startup | Esperado em dev. Configure `JWT_*_KEY_LOCATION` para manter as chaves |
 | 429 ao testar o login | Rate limit: 5 tentativas por minuto por e-mail | Espere o tempo do `Retry-After` |
 | 423 com a senha certa | Conta bloqueada por 5 falhas seguidas | Espere 15 minutos ou zere `failed_login_attempts` e `locked_until` no banco local |
@@ -240,15 +251,15 @@ Os nomes são ilustrativos, e o comando deve rodar conectado como o usuário de 
 Refresh tokens usados, revogados ou expirados ficam na tabela. Planeje um job que apague as
 linhas com `expires_at` vencido.
 
-### Redis
+### Valkey
 - Ative autenticação (ACL) e TLS. Configure `spring.data.redis.username`, `password` e `ssl`.
-- **Persistência em disco é opcional.** Todo dado no Redis tem TTL de no máximo 15 minutos (o
+- **Persistência em disco é opcional.** Todo dado no Valkey tem TTL de no máximo 15 minutos (o
   tempo de vida de um access token).
-- Se o Redis for perdido, os tokens que fizeram logout voltam a ser aceitos até expirar, e os
+- Se o Valkey for perdido, os tokens que fizeram logout voltam a ser aceitos até expirar, e os
   contadores do rate limit recomeçam.
-- **Indisponibilidade do Redis derruba a autenticação.** Toda validação de token consulta a
-  blacklist e todo login consulta o rate limit. Sem Redis, essas requisições falham em vez de
-  passar sem verificação. O código de resposta exato nesse cenário não foi testado. Use um Redis
+- **Indisponibilidade do Valkey derruba a autenticação.** Toda validação de token consulta a
+  blacklist e todo login consulta o rate limit. Sem Valkey, essas requisições falham em vez de
+  passar sem verificação. O código de resposta exato nesse cenário não foi testado. Use um Valkey
   gerenciado com réplica.
 
 ### Rede e proxy
@@ -260,7 +271,7 @@ linhas com `expires_at` vencido.
 
 ### Escalar
 O serviço não guarda estado em memória, então roda em N instâncias atrás de um balanceador.
-Requisitos: mesma chave RSA em todas, mesmo Postgres e mesmo Redis.
+Requisitos: mesma chave RSA em todas, mesmo Postgres e mesmo Valkey.
 
 ### Checklist antes do primeiro deploy
 
@@ -268,12 +279,13 @@ Requisitos: mesma chave RSA em todas, mesmo Postgres e mesmo Redis.
 |---|---|
 | Chaves RSA fixas vindas do cofre | a fazer |
 | Credenciais separadas para Liquibase e aplicação | a fazer |
-| Redis com ACL, TLS e réplica | a fazer |
+| Valkey com ACL, TLS e réplica | a fazer |
 | `server.forward-headers-strategy` e proxies confiáveis | a fazer |
 | Profile `prod` com Swagger desligado e sem geração de chave efêmera | a fazer (hoje não há profiles) |
-| Testes de integração (Postgres, Redis, filtros de segurança) | a fazer (hoje só testes unitários + verificação manual) |
+| Testes de integração (Postgres, Valkey, filtros de segurança) | a fazer (hoje só testes unitários + verificação manual) |
 | Job de limpeza de refresh tokens expirados | a fazer |
-| Decisão sobre a licença do Liquibase 5 (FSL) | pendente |
+| Somente dependências open source (Liquibase 4.33.0, Valkey) | feito |
+| Plano de saída se o Liquibase 4.33.0 tiver CVE (migrar para Flyway) | a acompanhar |
 | Métricas de logins, falhas, 429 e bloqueios | a fazer |
 
 ## 7. Migrations: Liquibase × Flyway
@@ -299,7 +311,7 @@ CREATE TABLE users (...);
 | Controle | Tabelas `DATABASECHANGELOG` e `DATABASECHANGELOGLOCK` (checksum por changeset) | Tabela `flyway_schema_history` (checksum por arquivo) |
 | Execução condicional | `contexts`, `labels` e `preconditions` | Limitada (placeholders, callbacks) |
 | Diff e geração de changelog | `diff` e `generate-changelog` a partir de um banco existente | Não tem na edição Community |
-| Licença (versão atual) | FSL-1.1-ALv2 a partir da 5.0 | Apache-2.0 (Community) |
+| Licença | Apache-2.0 até a 4.33.0; FSL-1.1-ALv2 a partir da 5.0 | Apache-2.0 (Community) |
 | Curva de aprendizado | Maior | Menor: "uma pasta de arquivos SQL numerados" |
 
 **Na prática, neste projeto:**
@@ -309,6 +321,8 @@ CREATE TABLE users (...);
   no Liquibase.
 - O rollback declarado permite `liquibase rollback-count 1` em dev. No Flyway Community, voltar
   atrás exige uma nova migração "para frente".
+- **Licença:** manter o Liquibase open source exige ficar na 4.33.0, que não recebe mais
+  correções. O Flyway Community continua Apache-2.0 e mantido.
 - Para um serviço com um só banco e equipe pequena, o Flyway ganha em simplicidade e licença. O
   Liquibase compensa quando rollback, `contexts` (ex.: seed só em `dev`), *preconditions* ou
   suporte a vários bancos importam.

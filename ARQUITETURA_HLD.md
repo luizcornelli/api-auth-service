@@ -9,14 +9,14 @@ configuração e tutorial estão em [DEPLOY_PLANNING.md](DEPLOY_PLANNING.md).
 
 Quem interage com o sistema e com o que ele se comunica.
 
-![Visão geral: cliente, auth-service, PostgreSQL, Redis e outras APIs](docs/diagramas/hld-visao-geral.svg)
+![Visão geral: cliente, auth-service, PostgreSQL, Valkey e outras APIs](docs/diagramas/hld-visao-geral.svg)
 
 - **Cliente** (front-end, app, Postman): fala com o auth-service só para obter e renovar tokens.
   Para usar o sistema, envia o access token às outras APIs no header `Authorization: Bearer`.
 - **Outras APIs**: buscam a chave pública em `/.well-known/jwks.json` de vez em quando e validam
   cada token sozinhas, sem chamar o auth-service a cada requisição.
 - **PostgreSQL**: dados permanentes (usuários, roles, tentativas de login e refresh tokens).
-- **Redis**: dados temporários que precisam ser rápidos e compartilhados entre instâncias
+- **Valkey**: dados temporários que precisam ser rápidos e compartilhados entre instâncias
   (blacklist de logout e contadores do rate limit).
 
 ## 2. Ordem de uso (por onde começar)
@@ -46,7 +46,7 @@ flowchart LR
 
 O fluxo de login, com as verificações na ordem em que acontecem:
 
-![Fluxo de login: rate limit no Redis, senha e bloqueio no PostgreSQL, emissão dos tokens](docs/diagramas/fluxo-login.svg)
+![Fluxo de login: rate limit no Valkey, senha e bloqueio no PostgreSQL, emissão dos tokens](docs/diagramas/fluxo-login.svg)
 
 O rate limit vem primeiro porque é a verificação mais barata: barra ataques antes de chegarem ao
 banco e ao BCrypt, que é lento de propósito.
@@ -59,6 +59,6 @@ Mensagens trocadas entre os componentes, em ordem no tempo, nos cinco fluxos pri
 
 - **Outras APIs não consultam a blacklist.** Um token de quem fez logout continua aceito por
   elas até expirar (no máximo 15 minutos). Se isso importar, a API precisa consultar o mesmo
-  Redis (seta tracejada "Blacklist (opcional)" do diagrama de contexto).
+  Valkey (seta tracejada "Blacklist (opcional)" do diagrama de contexto).
 - **O access token não é salvo em lugar nenhum.** Ele vale por si, graças à assinatura RS256. Do
   refresh token, só o hash SHA-256 fica no banco.
